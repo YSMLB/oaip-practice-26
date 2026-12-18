@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using System.IO;
 using System.Windows;
 using WpfApp2.Models;
 
@@ -14,6 +15,21 @@ namespace WpfApp2
         public MainWindow()
         {
             InitializeComponent();
+            LoadCatalog();
+        }
+
+        private bool LoadCatalog()
+        {
+            try
+            {
+                FileManager.LoadBooks();
+                return true;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is InvalidDataException)
+            {
+                MessageBox.Show("Не удалось загрузить книги. " + error.Message);
+                return false;
+            }
         }
 
         private void LogIn_Btn_Click(object sender, RoutedEventArgs e)
@@ -23,6 +39,7 @@ namespace WpfApp2
 
             bool clientLoggedIn = client.Auth(login, password);
             employeeLoggedIn = employee.Auth(login, password);
+            if ((clientLoggedIn || employeeLoggedIn) && !LoadCatalog()) return;
 
             if (clientLoggedIn)
             {
@@ -53,7 +70,7 @@ namespace WpfApp2
 
         private void Refresh_Click(object sender, RoutedEventArgs e)
         {
-            ShowClientBooks();
+            if (LoadCatalog()) ShowClientBooks();
         }
 
         private void ShowEmployeeBooks()
@@ -111,13 +128,27 @@ namespace WpfApp2
                 return;
             }
 
-            if (selectedBook == null)
+            if (title.Contains(';') || author.Contains(';'))
             {
-                BookStorage.AddBook(title, author);
+                MessageBox.Show("Убери точку с запятой. Она разделяет название и автора в файле.");
+                return;
             }
-            else
+
+            try
             {
-                BookStorage.EditBook(selectedBook, title, author);
+                if (selectedBook == null)
+                {
+                    BookStorage.AddBook(title, author);
+                }
+                else
+                {
+                    BookStorage.EditBook(selectedBook, title, author);
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                MessageBox.Show("Не удалось сохранить книгу. " + error.Message);
+                return;
             }
 
             ShowEmployeeBooks();
